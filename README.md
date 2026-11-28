@@ -1,4 +1,5 @@
 # CompraSegura - Evaluación Parcial 2
+#Frontend
 
 Portal de abastecimiento que conecta a una empresa con sus proveedores. Esta entrega
 corresponde a la migración del proyecto desde HTML, CSS y JavaScript hacia React.
