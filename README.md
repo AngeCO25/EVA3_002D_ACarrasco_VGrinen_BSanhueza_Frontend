@@ -1,4 +1,7 @@
-# CompraSegura - Evaluación Parcial 3
+# CompraSegura - Evaluación Parcial 3 - FRONTEND
+
+Portal de abastecimiento que conecta a una empresa con sus proveedores. Esta entrega
+corresponde a la migración del proyecto desde HTML, CSS y JavaScript hacia React.
 
 **Asignatura:** Desarrollo Fullstack II (DSY1104)
 **Sección:** 002D
