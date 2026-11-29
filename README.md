@@ -37,16 +37,21 @@ con Bootstrap y pruebas unitarias automatizadas.
 | Vite | 7.1.6 | Creación del proyecto y servidor de desarrollo |
 | React Router | 7.18.4 | Navegación entre vistas y lectura de parámetros de la URL |
 | React Bootstrap | 2.10.10 | Componentes visuales y diseño responsivo |
-| localStorage | Navegador | Guarda el token de sesion (el carrito y los productos ahora viven en el backend) |
+| localStorage | Navegador | Guarda al usuario que inicio sesion (el carrito, los productos y los registros viven en el backend) |
 | Vitest | 5.0.5 | Ejecución de las pruebas unitarias y cobertura |
 | Testing Library | 16.3.3 | Renderizado y consulta de componentes en las pruebas |
 
-## Conexión con el backend
+## Conexión con el gateway
 
-Los datos (catálogo, carrito, pedidos, sesión) vienen de la API. El cliente HTTP está en
-`src/datos/api.js` y guarda el token JWT en `localStorage`.
+El front **solo habla con el gateway** (puerto 8080), que reenvía a la API (puerto interno 8081).
+El cliente HTTP está en `src/datos/api.js`.
 
-- En desarrollo, Vite reenvía `/api` a `http://localhost:8080`. Para apuntar a otro backend o al
-  gateway: `API_PROXY=http://IP:8080 npm run dev`.
-- Vistas: `/login`, `/carrito` (requiere sesión) y `/administracion` (solo administrador; CRUD de productos).
+- **Sesión:** `POST /api/auth/login` devuelve los datos del usuario (con su `id`). El front los guarda en
+  `localStorage` y envía el `id` en la cabecera `X-Usuario-Id` en cada petición (no hay JWT).
+- **Desarrollo:** Vite reenvía `/api` a `http://localhost:8080` (gateway). Para otro destino:
+  `API_PROXY=http://IP:8080 npm run dev`.
+- **Producción:** `VITE_API_URL=http://IP_O_DOMINIO_DEL_GATEWAY:8080/api npm run build`, y agregar el origen del
+  front a `CORS_ALLOWED_ORIGINS` del gateway.
+- Vistas: `/login`, `/registro` (proveedor, `POST /api/auth/registro-proveedor`), `/carrito` (requiere sesión) y
+  `/administracion` (solo administrador; CRUD de productos).
 - Las pruebas que usan la API mockean `src/datos/api.js` con `vi.mock`.

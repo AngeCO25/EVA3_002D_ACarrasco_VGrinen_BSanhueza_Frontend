@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
-  getToken,
-  guardarToken,
+  getUsuario,
   login,
   cerrarSesion,
   usuarioActual,
@@ -10,7 +9,8 @@ import {
   agregarAlCarrito,
   cambiarCantidad,
   crearProducto,
-  eliminarProducto
+  eliminarProducto,
+  registrarProveedor
 } from "./api";
 
 const fetchMock = vi.fn();
@@ -36,44 +36,56 @@ describe("api", () => {
     vi.unstubAllGlobals();
   });
 
-  it("login guarda el token y devuelve el usuario", async () => {
-    const usuario = { correo: "admin@comprasegura.cl", rol: "ADMIN" };
-    fetchMock.mockResolvedValue(respuesta(200, { token: "abc.def.ghi", usuario }));
+  it("login guarda el usuario y devuelve sus datos", async () => {
+    const usuario = { id: 1, correo: "admin@comprasegura.cl", rol: "ADMIN" };
+    fetchMock.mockResolvedValue(respuesta(200, usuario));
 
     const resultado = await login("admin@comprasegura.cl", "clave");
 
     expect(resultado).toEqual(usuario);
-    expect(getToken()).toBe("abc.def.ghi");
+    expect(getUsuario()).toEqual(usuario);
     const [url, opciones] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/auth/login");
     expect(opciones.method).toBe("POST");
     expect(JSON.parse(opciones.body)).toEqual({ correo: "admin@comprasegura.cl", clave: "clave" });
   });
 
-  it("cerrarSesion borra el token", () => {
-    guardarToken("abc");
+  it("cerrarSesion borra al usuario guardado", () => {
+    localStorage.setItem("usuario", JSON.stringify({ id: 1 }));
     cerrarSesion();
 
-    expect(getToken()).toBeNull();
+    expect(getUsuario()).toBeNull();
   });
 
-  it("envia el token en la cabecera Authorization", async () => {
-    guardarToken("mi-token");
+  it("envia el id del usuario en la cabecera X-Usuario-Id", async () => {
+    localStorage.setItem("usuario", JSON.stringify({ id: 7, correo: "a@b.cl" }));
     fetchMock.mockResolvedValue(respuesta(200, { correo: "a@b.cl" }));
 
     await usuarioActual();
 
     const [url, opciones] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/auth/me");
-    expect(opciones.headers.Authorization).toBe("Bearer mi-token");
+    expect(opciones.headers["X-Usuario-Id"]).toBe("7");
+    expect(opciones.headers.Authorization).toBeUndefined();
   });
 
-  it("no envia Authorization si no hay sesion", async () => {
+  it("no envia X-Usuario-Id si no hay sesion", async () => {
     fetchMock.mockResolvedValue(respuesta(200, []));
 
     await listarProductos();
 
-    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+    expect(fetchMock.mock.calls[0][1].headers["X-Usuario-Id"]).toBeUndefined();
+  });
+
+  it("registra un proveedor con POST", async () => {
+    fetchMock.mockResolvedValue(respuesta(201, { mensaje: "ok" }));
+
+    await registrarProveedor({ rut: "1000005K" });
+
+    const [url, opciones] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/auth/registro-proveedor");
+    expect(opciones.method).toBe("POST");
+    expect(JSON.parse(opciones.body)).toEqual({ rut: "1000005K" });
   });
 
   it("filtra los productos por categoria en la URL", async () => {
@@ -132,12 +144,29 @@ describe("api", () => {
     });
   });
 
-  it("descarta el token cuando el backend responde 401", async () => {
-    guardarToken("vencido");
-    fetchMock.mockResolvedValue(respuesta(401, { mensaje: "Sesion vencida." }));
+  it("descarta al usuario guardado cuando el backend responde 401", async () => {
+    localStorage.setItem("usuario", JSON.stringify({ id: 9 }));
+    fetchMock.mockResolvedValue(respuesta(401, { mensaje: "Debe iniciar sesion." }));
 
     await expect(usuarioActual()).rejects.toMatchObject({ status: 401 });
-    expect(getToken()).toBeNull();
+    expect(getUsuario()).toBeNull();
+  });
+
+  it("un 401 en el login (clave mala) no toca la sesion guardada", async () => {
+    localStorage.setItem("usuario", JSON.stringify({ id: 9 }));
+    fetchMock.mockResolvedValue(respuesta(401, { mensaje: "Correo o contrasena incorrectos." }));
+
+    await expect(login("a@b.cl", "mala")).rejects.toMatchObject({
+      status: 401,
+      message: "Correo o contrasena incorrectos."
+    });
+    expect(getUsuario()).toEqual({ id: 9 });
+  });
+
+  it("getUsuario devuelve null si lo guardado no es JSON valido", () => {
+    localStorage.setItem("usuario", "{roto");
+
+    expect(getUsuario()).toBeNull();
   });
 
   it("usa un mensaje por defecto si el error no trae cuerpo", async () => {

@@ -20,7 +20,7 @@ export default function Carrito({ alCambiar }) {
     alCambiar(datos.cantidadTotal);
   };
 
-  // Si el token vencio, la ruta protegida lleva sola al login al borrar la sesion
+  // Si la sesion deja de ser valida, la ruta protegida lleva sola al login al borrar la sesion
   const fallo = (e) => {
     if (e.status === 401) {
       expirarSesion();

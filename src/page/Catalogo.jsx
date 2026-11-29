@@ -43,7 +43,7 @@ export default function Catalogo({ alAgregar }) {
       setError("");
       setAviso("Producto agregado al carrito");
     } catch (e) {
-      // Sin sesion (o token vencido) se lleva al login y luego se vuelve aqui
+      // Sin sesion (o sesion invalida) se lleva al login y luego se vuelve aqui
       if (e.status === 401) {
         navegar("/login", { state: { desde: ubicacion.pathname } });
         return;
