@@ -1,25 +1,51 @@
-import { useState } from "react";
-import { Container, Row, Col, Button, Alert } from "react-bootstrap";
-import { Link, useParams } from "react-router-dom";
-import {
-  buscarProducto,
-  nombreCategoria,
-  nombreProveedor,
-  formatearPrecio
-} from "../datos/productos";
+import { useEffect, useState } from "react";
+import { Container, Row, Col, Button, Alert, Spinner } from "react-bootstrap";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { buscarProducto } from "../datos/api";
+import { formatearPrecio } from "../datos/formato";
 
 export default function DetalleProducto({ alAgregar }) {
   // El codigo del producto viene en la URL: /producto/:codigo
   const { codigo } = useParams();
+  const [producto, setProducto] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
+  const navegar = useNavigate();
+  const ubicacion = useLocation();
 
-  const producto = buscarProducto(codigo);
+  useEffect(() => {
+    let activo = true;
+    setCargando(true);
+    setError("");
+    buscarProducto(codigo)
+      .then((dato) => activo && setProducto(dato))
+      .catch((e) => {
+        if (!activo) return;
+        setProducto(null);
+        // 404: el codigo de la URL no corresponde a ningun producto
+        setError(e.status === 404 ? "El producto solicitado no existe." : e.message);
+      })
+      .finally(() => activo && setCargando(false));
+    return () => {
+      activo = false;
+    };
+  }, [codigo]);
 
-  // Si el codigo de la URL no corresponde a ningun producto se muestra un mensaje
+  if (cargando) {
+    return (
+      <Container className="text-center py-5">
+        <Spinner animation="border" role="status">
+          <span className="visually-hidden">Cargando producto...</span>
+        </Spinner>
+      </Container>
+    );
+  }
+
   if (!producto) {
     return (
       <Container>
-        <Alert variant="warning">El producto solicitado no existe.</Alert>
+        <Alert variant="warning">{error || "El producto solicitado no existe."}</Alert>
         <Link to="/" className="btn btn-warning">Volver al catalogo</Link>
       </Container>
     );
@@ -27,9 +53,19 @@ export default function DetalleProducto({ alAgregar }) {
 
   const sinStock = producto.stock < 1;
 
-  const agregar = () => {
-    alAgregar(producto.codigo);
-    setAviso("Producto agregado al carrito");
+  const agregar = async () => {
+    try {
+      await alAgregar(producto.codigo);
+      setError("");
+      setAviso("Producto agregado al carrito");
+    } catch (e) {
+      if (e.status === 401) {
+        navegar("/login", { state: { desde: ubicacion.pathname } });
+        return;
+      }
+      setAviso("");
+      setError(e.message);
+    }
   };
 
   return (
@@ -48,11 +84,11 @@ export default function DetalleProducto({ alAgregar }) {
         </Col>
 
         <Col xs={12} md={7} className="text-start">
-          <small className="text-muted">{nombreCategoria(producto.categoria)}</small>
+          <small className="text-muted">{producto.nombreCategoria}</small>
           <h1 className="h3">{producto.nombre}</h1>
 
           <p className="mb-1">
-            Proveedor: <strong>{nombreProveedor(producto.rut)}</strong>
+            Proveedor: <strong>{producto.nombreProveedor}</strong>
           </p>
           <p className="mb-3 text-muted">Codigo: {producto.codigo}</p>
 
@@ -70,6 +106,7 @@ export default function DetalleProducto({ alAgregar }) {
               <Link to="/carrito" className="alert-link">Ir al carrito</Link>
             </Alert>
           )}
+          {error && <Alert variant="danger">{error}</Alert>}
 
           <Button variant="warning" disabled={sinStock} onClick={agregar}>
             Agregar al carrito

@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Container, Card, Form, Row, Col, Button, Alert, ProgressBar } from "react-bootstrap";
-import { categorias } from "../datos/productos";
 import { regiones, comunasDeRegion } from "../datos/regiones";
 import {
   validarRut,
@@ -16,7 +15,7 @@ import {
   calcularFuerzaClave,
   PREFIJO_TELEFONO
 } from "../datos/validaciones";
-import { yaExiste, guardarCuenta } from "../datos/cuentas";
+import { listarCategorias, registrarProveedor } from "../datos/api";
 
 const COLOR_FUERZA = { debil: "danger", media: "warning", fuerte: "success" };
 
@@ -76,7 +75,22 @@ export default function Registro() {
   // Un campo solo muestra su error despues de que el usuario lo toca
   const [tocados, setTocados] = useState({});
   const [duplicado, setDuplicado] = useState("");
+  // Errores que devuelve el backend (400): { campo: "mensaje" }
+  const [erroresServidor, setErroresServidor] = useState({});
   const [aviso, setAviso] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+  const [categorias, setCategorias] = useState([]);
+
+  // Las categorias vienen del backend (GET /api/categorias)
+  useEffect(() => {
+    let activo = true;
+    listarCategorias()
+      .then((lista) => activo && setCategorias(lista))
+      .catch(() => activo && setCategorias([]));
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const errores = calcularErrores(valores);
   const hayErrores = Object.values(errores).some(Boolean);
@@ -94,10 +108,12 @@ export default function Registro() {
       return siguiente;
     });
     setTocados((previos) => ({ ...previos, [name]: true }));
+    setErroresServidor((previos) => ({ ...previos, [name]: undefined }));
     if (name === "rut" || name === "correo") setDuplicado("");
   };
 
   const errorDe = (campo) => {
+    if (erroresServidor[campo]) return erroresServidor[campo];
     if (!tocados[campo]) return "";
     if (campo === "rut" && duplicado) return duplicado;
     return errores[campo];
@@ -112,37 +128,46 @@ export default function Registro() {
     isValid: Boolean(tocados[campo]) && !errorDe(campo)
   });
 
-  const enviar = (e) => {
+  const enviar = async (e) => {
     e.preventDefault();
+    setAviso(null);
+    setEnviando(true);
 
-    const rut = valores.rut.trim().toUpperCase();
-    const correo = valores.correo.trim().toLowerCase();
+    try {
+      // El backend repite las validaciones y responde 409 si el RUT o el correo ya existen
+      const respuesta = await registrarProveedor({
+        rut: valores.rut.trim().toUpperCase(),
+        nombre: valores.nombre.trim(),
+        correo: valores.correo.trim().toLowerCase(),
+        telefono: valores.telefono,
+        categoria: valores.categoria,
+        dias: Number(valores.dias),
+        region: valores.region,
+        comuna: valores.comuna,
+        direccion: valores.direccion.trim(),
+        clave: valores.clave
+      });
 
-    if (yaExiste(rut, correo)) {
-      setDuplicado("Este usuario ya se encuentra registrado.");
-      setAviso({ tipo: "danger", texto: "El RUT o el correo ya existen en el sistema." });
-      return;
+      setAviso({
+        tipo: "success",
+        texto: `Solicitud de ${respuesta?.usuario?.nombre ?? valores.nombre.trim()} enviada. Podra ingresar cuando el administrador apruebe su registro.`
+      });
+      setValores(vacio);
+      setTocados({});
+      setErroresServidor({});
+    } catch (err) {
+      if (err.status === 409) {
+        setDuplicado(err.message);
+        setTocados((previos) => ({ ...previos, rut: true }));
+        setAviso({ tipo: "danger", texto: "El RUT o el correo ya existen en el sistema." });
+      } else {
+        // 400: cada mensaje va bajo su campo; otros errores (503, etc.) se muestran arriba
+        if (err.errores) setErroresServidor(err.errores);
+        setAviso({ tipo: "danger", texto: err.message });
+      }
+    } finally {
+      setEnviando(false);
     }
-
-    const nueva = guardarCuenta({
-      rut,
-      correo,
-      nombre: valores.nombre.trim(),
-      telefono: valores.telefono,
-      categoria: valores.categoria,
-      dias: Number(valores.dias),
-      region: valores.region,
-      comuna: valores.comuna,
-      direccion: valores.direccion.trim(),
-      clave: valores.clave
-    });
-
-    setAviso({
-      tipo: "success",
-      texto: `Solicitud de ${nueva.nombre} enviada. Podra ingresar cuando el administrador apruebe su registro.`
-    });
-    setValores(vacio);
-    setTocados({});
   };
 
   return (
@@ -242,8 +267,8 @@ export default function Registro() {
               </Campo>
             </Row>
 
-            <Button type="submit" variant="warning" className="w-100" disabled={hayErrores}>
-              Enviar solicitud de registro
+            <Button type="submit" variant="warning" className="w-100" disabled={hayErrores || enviando}>
+              {enviando ? "Enviando..." : "Enviar solicitud de registro"}
             </Button>
           </Form>
         </Card.Body>

@@ -63,6 +63,5 @@ export function nombreProveedor(rut) {
   return prov ? prov.nombre : "Sin proveedor";
 }
 
-export function formatearPrecio(valor) {
-  return "$" + Math.round(valor).toLocaleString("es-CL");
-}
+// formatearPrecio se movio a formato.js; se re-exporta para no romper los imports antiguos
+export { formatearPrecio } from "./formato";
