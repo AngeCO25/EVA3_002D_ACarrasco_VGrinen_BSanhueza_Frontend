@@ -3,15 +3,18 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi } from "vitest";
 import TarjetaProducto from "./TarjetaProducto";
-import { formatearPrecio } from "../datos/productos";
+import { formatearPrecio } from "../datos/formato";
 
+// Asi llega un producto desde el backend: ya trae el nombre de su categoria y de su proveedor
 const producto = {
   codigo: "P001",
   nombre: "Cemento Portland 25 kg",
   categoria: "CAT001",
+  nombreCategoria: "Materiales de construccion",
   precio: 6490,
   stock: 120,
   rut: "761234560",
+  nombreProveedor: "Maderas del Sur",
   imagen: "/img/prod-cemento.jpg"
 };
 
@@ -29,6 +32,7 @@ describe("TarjetaProducto", () => {
     montar(vi.fn());
 
     expect(screen.getByText("Cemento Portland 25 kg")).toBeInTheDocument();
+    expect(screen.getByText("Materiales de construccion")).toBeInTheDocument();
     expect(screen.getByText("Maderas del Sur")).toBeInTheDocument();
     expect(screen.getByText(formatearPrecio(6490))).toBeInTheDocument();
   });
@@ -41,5 +45,11 @@ describe("TarjetaProducto", () => {
     await user.click(screen.getByRole("button", { name: /agregar al carrito/i }));
 
     expect(alAgregar).toHaveBeenCalledWith("P001");
+  });
+
+  it("enlaza al detalle del producto", () => {
+    montar(vi.fn());
+
+    expect(screen.getByRole("link", { name: /ver detalle/i })).toHaveAttribute("href", "/producto/P001");
   });
 });

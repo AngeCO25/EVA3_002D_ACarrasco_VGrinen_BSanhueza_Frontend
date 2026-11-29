@@ -1,16 +1,17 @@
 import { Card, Button } from "react-bootstrap";
 import { Link } from "react-router-dom";
-import { nombreCategoria, nombreProveedor, formatearPrecio } from "../datos/productos";
+import { formatearPrecio } from "../datos/formato";
 
+// El backend ya entrega nombreCategoria y nombreProveedor dentro de cada producto
 export default function TarjetaProducto({ producto, alAgregar }) {
   return (
     <Card className="h-100">
       <Card.Img variant="top" src={producto.imagen} alt={producto.nombre} />
       <Card.Body className="d-flex flex-column">
-        <small className="text-muted">{nombreCategoria(producto.categoria)}</small>
+        <small className="text-muted">{producto.nombreCategoria}</small>
         <Card.Title className="h6">{producto.nombre}</Card.Title>
         <Card.Text className="small text-muted mb-1">
-          {nombreProveedor(producto.rut)}
+          {producto.nombreProveedor}
         </Card.Text>
         <p className="fw-bold">{formatearPrecio(producto.precio)}</p>
 

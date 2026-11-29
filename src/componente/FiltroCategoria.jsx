@@ -1,7 +1,7 @@
 import { Form } from "react-bootstrap";
-import { categorias } from "../datos/productos";
 
-export default function FiltroCategoria({ valor, alCambiar }) {
+// Las categorias llegan por props (el Catalogo las pide al backend)
+export default function FiltroCategoria({ valor, alCambiar, categorias = [] }) {
   return (
     <Form.Group className="mb-4">
       <Form.Label htmlFor="filtroCategoria">Filtrar por categoria</Form.Label>
