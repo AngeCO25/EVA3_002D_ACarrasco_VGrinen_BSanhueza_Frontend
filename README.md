@@ -46,8 +46,8 @@ con Bootstrap y pruebas unitarias automatizadas.
 El front **solo habla con el gateway** (puerto 8080), que reenvía a la API (puerto interno 8081).
 El cliente HTTP está en `src/datos/api.js`.
 
-- **Sesión:** `POST /api/auth/login` devuelve los datos del usuario (con su `id`). El front los guarda en
-  `localStorage` y envía el `id` en la cabecera `X-Usuario-Id` en cada petición (no hay JWT).
+- **Sesión:** `POST /api/auth/login` devuelve `{ token, usuario }`. El front guarda ambos en
+  `localStorage` y envía `Authorization: Bearer <token>` en cada petición.
 - **Desarrollo:** Vite reenvía `/api` a `http://localhost:8080` (gateway). Para otro destino:
   `API_PROXY=http://IP:8080 npm run dev`.
 - **Producción:** `VITE_API_URL=http://IP_O_DOMINIO_DEL_GATEWAY:8080/api npm run build`, y agregar el origen del
