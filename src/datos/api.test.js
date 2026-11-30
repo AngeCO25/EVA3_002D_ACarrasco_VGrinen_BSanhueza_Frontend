@@ -36,14 +36,15 @@ describe("api", () => {
     vi.unstubAllGlobals();
   });
 
-  it("login guarda el usuario y devuelve sus datos", async () => {
+  it("login guarda el token y el usuario y devuelve el usuario", async () => {
     const usuario = { id: 1, correo: "admin@comprasegura.cl", rol: "ADMIN" };
-    fetchMock.mockResolvedValue(respuesta(200, usuario));
+    fetchMock.mockResolvedValue(respuesta(200, { token: "abc", tipo: "Bearer", expiraEn: 7200, usuario }));
 
     const resultado = await login("admin@comprasegura.cl", "clave");
 
     expect(resultado).toEqual(usuario);
     expect(getUsuario()).toEqual(usuario);
+    expect(localStorage.getItem("token")).toBe("abc");
     const [url, opciones] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/auth/login");
     expect(opciones.method).toBe("POST");
@@ -57,7 +58,8 @@ describe("api", () => {
     expect(getUsuario()).toBeNull();
   });
 
-  it("envia el id del usuario en la cabecera X-Usuario-Id", async () => {
+  it("envia el token en la cabecera Authorization", async () => {
+    localStorage.setItem("token", "abc123");
     localStorage.setItem("usuario", JSON.stringify({ id: 7, correo: "a@b.cl" }));
     fetchMock.mockResolvedValue(respuesta(200, { correo: "a@b.cl" }));
 
@@ -65,16 +67,16 @@ describe("api", () => {
 
     const [url, opciones] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/auth/me");
-    expect(opciones.headers["X-Usuario-Id"]).toBe("7");
-    expect(opciones.headers.Authorization).toBeUndefined();
+    expect(opciones.headers.Authorization).toBe("Bearer abc123");
+    expect(opciones.headers["X-Usuario-Id"]).toBeUndefined();
   });
 
-  it("no envia X-Usuario-Id si no hay sesion", async () => {
+  it("no envia Authorization si no hay sesion", async () => {
     fetchMock.mockResolvedValue(respuesta(200, []));
 
     await listarProductos();
 
-    expect(fetchMock.mock.calls[0][1].headers["X-Usuario-Id"]).toBeUndefined();
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
   });
 
   it("registra un proveedor con POST", async () => {
